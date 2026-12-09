@@ -43,19 +43,31 @@ export function Trends({ trends, group, onGroup }: { trends: TrendData; group: G
   }, [trends, weeks.length])
 
   const metric = trends.metrics[m]
-  const n = metric.n[group]
+  // Older summary.json files may lack a group's series (e.g. no "all"); render a note instead of crashing.
+  const missing = !metric.n[group]
+  const n = metric.n[group] ?? []
   const val = (pct: (number | null)[], i: number) => (n[i] >= MIN_N ? pct[i] : null)
 
   // The top options for this metric within the selected group, ranked by average weekly share.
   const top = useMemo(
     () =>
       metric.labels
+        .filter((l) => l.pct[group])
         .map((l) => ({ label: l.label, pct: l.pct[group], mean: avg(l.pct[group].map((v, i) => (n[i] >= MIN_N ? v : null))) ?? 0 }))
         .sort((a, b) => b.mean - a.mean)
         .slice(0, TOP)
         .map((l, i) => ({ ...l, color: SLOTS[i] })),
     [metric, group, n],
   )
+
+  if (missing) {
+    return (
+      <p className="text-sm text-muted">
+        Weekly trends for {group === 'all' ? 'all agents combined' : AGENTS.find((a) => a.id === group)!.name} aren't in this data
+        yet. Pick a single agent above to see its trends.
+      </p>
+    )
+  }
 
   if (weeks.length < 3) {
     return <p className="text-sm text-muted">Trends need at least three weeks of data; this crawl covers {weeks.length}.</p>
